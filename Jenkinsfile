@@ -83,22 +83,33 @@ pipeline {
         }
 
         stage('Deploy Backend') {
-            steps {
-                sh '''
-                    docker rm -f backend-app 2>/dev/null || true
-                    docker pull "$IMAGE_NAME"
+    steps {
+        withCredentials([usernamePassword(
+            credentialsId: 'dockerhub-creds',
+            usernameVariable: 'DH_USER',
+            passwordVariable: 'DH_PASS'
+        )]) {
+            sh '''
+                echo "$DH_PASS" | docker login -u "$DH_USER" --password-stdin
 
-                    docker run -d \
-                        --name backend-app \
-                        --network "$CD_NETWORK" \
-                        -e SPRING_DATASOURCE_URL="jdbc:mysql://mysql:3306/test_db?createDatabaseIfNotExist=true" \
-                        -e SPRING_DATASOURCE_USERNAME="$DB_USER" \
-                        -e SPRING_DATASOURCE_PASSWORD="$DB_PASSWORD" \
-                        -p 8086:8080 \
-                        "$IMAGE_NAME"
-                '''
-            }
+                docker pull "$IMAGE_NAME"
+
+                docker rm -f backend-app 2>/dev/null || true
+
+                docker run -d \
+                    --name backend-app \
+                    --network "$CD_NETWORK" \
+                    -e SPRING_DATASOURCE_URL="jdbc:mysql://mysql:3306/test_db?createDatabaseIfNotExist=true" \
+                    -e SPRING_DATASOURCE_USERNAME="$DB_USER" \
+                    -e SPRING_DATASOURCE_PASSWORD="$DB_PASSWORD" \
+                    -p 8086:8080 \
+                    "$IMAGE_NAME"
+
+                docker logout
+            '''
         }
+    }
+}
 
         stage('Verify') {
             steps {
