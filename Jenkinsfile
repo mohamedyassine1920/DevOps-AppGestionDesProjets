@@ -15,10 +15,42 @@ pipeline {
                 }
             }
         }
+
+        stage('Docker Build') {
+            steps {
+                sh 'docker compose build'
+            }
+        }
+
+        stage('Deploy') {
+            steps {
+                sh 'docker compose down'
+                sh 'docker compose up -d'
+            }
+        }
+
+        stage('Verify') {
+            steps {
+                sh '''
+                    for i in $(seq 1 24); do
+                        if curl -sf http://localhost:8080/entreprise/all; then
+                            echo ""
+                            echo "Backend OK"
+                            exit 0
+                        fi
+                        echo "En attente du backend... ($i)"
+                        sleep 5
+                    done
+                    echo "Le backend ne répond pas"
+                    docker compose logs backend --tail 30
+                    exit 1
+                '''
+            }
+        }
     }
 
     post {
-        success { echo 'Compilation réussie : SUCCESS' }
-        failure { echo 'Échec de la compilation' }
+        success { echo 'Pipeline terminé : SUCCESS' }
+        failure { echo 'Échec du pipeline' }
     }
 }
