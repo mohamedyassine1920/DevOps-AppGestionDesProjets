@@ -1,6 +1,10 @@
 pipeline {
     agent any
 
+    environment {
+        DOCKER_USER = 'medyassinechk'
+    }
+
     stages {
         stage('Checkout') {
             steps {
@@ -19,6 +23,20 @@ pipeline {
         stage('Docker Build') {
             steps {
                 sh 'docker compose build'
+            }
+        }
+
+        stage('Docker Push') {
+            steps {
+                withCredentials([usernamePassword(credentialsId: 'dockerhub-creds',
+                                                  usernameVariable: 'DH_USER',
+                                                  passwordVariable: 'DH_PASS')]) {
+                    sh '''
+                        echo "$DH_PASS" | docker login -u "$DH_USER" --password-stdin
+                        docker compose push
+                        docker logout
+                    '''
+                }
             }
         }
 
