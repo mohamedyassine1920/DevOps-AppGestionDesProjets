@@ -41,19 +41,25 @@ pipeline {
             steps {
                 withCredentials([string(credentialsId: 'sonar-token', variable: 'SONAR_TOKEN')]) {
                     sh '''
+                        SONAR_URL="http://172.17.0.1:9001"
+                        curl -sf -u "$SONAR_TOKEN:" "$SONAR_URL/api/qualitygates/project_status?projectKey=backend" > /dev/null || SONAR_URL="http://localhost:9001"
+                        echo "Utilisation de $SONAR_URL"
+
                         for i in $(seq 1 30); do
-                            RESP=$(curl -sf -u "$SONAR_TOKEN:" "http://localhost:9001/api/qualitygates/project_status?projectKey=backend" || true)
+                            RESP=$(curl -sS -u "$SONAR_TOKEN:" "$SONAR_URL/api/qualitygates/project_status?projectKey=backend" || true)
                             STATUS=$(echo "$RESP" | python3 -c "import sys, json; d=json.load(sys.stdin); print(d.get('projectStatus', {}).get('status', 'PENDING'))" 2>/dev/null || echo "PENDING")
                             echo "Tentative $i - Statut Quality Gate : $STATUS"
                             if [ "$STATUS" = "OK" ]; then
                                 exit 0
                             fi
                             if [ "$STATUS" = "ERROR" ]; then
-                                echo "Quality Gate en erreur"
+                                echo "Quality Gate en erreur : $RESP"
                                 exit 1
                             fi
                             sleep 2
                         done
+
+                        echo "Derniere reponse API : $RESP"
                         exit 1
                     '''
                 }
