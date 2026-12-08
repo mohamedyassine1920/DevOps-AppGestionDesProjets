@@ -142,7 +142,9 @@ pipeline {
 
                         docker pull "$IMAGE_NAME"
 
-                        docker rm -f backend-app 2>/dev/null || true
+                        docker stop backend-atelier5 2>/dev/null || true
+                    docker rm -f backend-atelier5 2>/dev/null || true
+                    docker rm -f backend-app 2>/dev/null || true
 
                         docker run -d \
                             --name backend-app \
