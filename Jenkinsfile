@@ -162,8 +162,10 @@ pipeline {
         stage('Deploy Compose') {
             steps {
                 sh '''
-                    docker-compose pull || true
-                    docker-compose up -d
+                    docker stop backend-app 2>/dev/null || true
+                    docker rm -f backend-app 2>/dev/null || true
+                    docker compose pull || true
+                    docker compose up -d --remove-orphans
                 '''
             }
         }
