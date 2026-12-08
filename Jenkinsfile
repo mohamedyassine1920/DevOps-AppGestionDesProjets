@@ -39,8 +39,23 @@ pipeline {
 
         stage('Quality Gate') {
             steps {
-                timeout(time: 5, unit: 'MINUTES') {
-                    waitForQualityGate abortPipeline: true
+                withCredentials([string(credentialsId: 'sonar-token', variable: 'SONAR_TOKEN')]) {
+                    sh '''
+                        for i in $(seq 1 30); do
+                            RESP=$(curl -sf -u "$SONAR_TOKEN:" "http://localhost:9001/api/qualitygates/project_status?projectKey=backend" || true)
+                            STATUS=$(echo "$RESP" | python3 -c "import sys, json; d=json.load(sys.stdin); print(d.get('projectStatus', {}).get('status', 'PENDING'))" 2>/dev/null || echo "PENDING")
+                            echo "Tentative $i - Statut Quality Gate : $STATUS"
+                            if [ "$STATUS" = "OK" ]; then
+                                exit 0
+                            fi
+                            if [ "$STATUS" = "ERROR" ]; then
+                                echo "Quality Gate en erreur"
+                                exit 1
+                            fi
+                            sleep 2
+                        done
+                        exit 1
+                    '''
                 }
             }
         }
