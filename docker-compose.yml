@@ -1,51 +1,37 @@
 services:
   mysql:
     image: mysql:8.0
-    container_name: mysql-db
+    container_name: mysql-atelier5
     environment:
-      MYSQL_ROOT_PASSWORD: root
-      MYSQL_DATABASE: test_db
+      MYSQL_ROOT_PASSWORD: rootpassword
+      MYSQL_DATABASE: gestion_projets_db
+      MYSQL_USER: appuser
+      MYSQL_PASSWORD: apppassword
+    ports:
+      - "3306:3306"
     volumes:
-      - mysql-data:/var/lib/mysql
-    networks:
-      - app-net
+      - mysql_data_atelier5:/var/lib/mysql
     healthcheck:
-      test: ["CMD", "mysqladmin", "ping", "-h", "localhost", "-uroot", "-proot"]
-      interval: 10s
+      test: ["CMD", "mysqladmin", "ping", "-h", "localhost", "-uroot", "-prootpassword"]
+      interval: 5s
       timeout: 5s
       retries: 10
-      start_period: 30s
+    restart: unless-stopped
 
   backend:
-    build: ./backend
-    image: ${DOCKER_USER:-local}/gestion-projets-backend:latest
-    container_name: backend
-    environment:
-      SPRING_DATASOURCE_URL: jdbc:mysql://mysql-db:3306/test_db?createDatabaseIfNotExist=true
-      SPRING_DATASOURCE_USERNAME: root
-      SPRING_DATASOURCE_PASSWORD: root
-    ports:
-      - "8080:8080"
+    image: medyassinechk/backend-app:latest
+    container_name: backend-atelier5
     depends_on:
       mysql:
         condition: service_healthy
-    networks:
-      - app-net
-
-  frontend:
-    build: ./frontend
-    image: ${DOCKER_USER:-local}/gestion-projets-frontend:latest
-    container_name: frontend
+    environment:
+      SPRING_DATASOURCE_URL: jdbc:mysql://mysql:3306/gestion_projets_db?createDatabaseIfNotExist=true&useSSL=false&allowPublicKeyRetrieval=true&serverTimezone=UTC
+      SPRING_DATASOURCE_USERNAME: appuser
+      SPRING_DATASOURCE_PASSWORD: apppassword
+      SPRING_JPA_HIBERNATE_DDL_AUTO: update
     ports:
-      - "4200:80"
-    depends_on:
-      - backend
-    networks:
-      - app-net
-
-networks:
-  app-net:
-    driver: bridge
+      - "8086:8080"
+    restart: unless-stopped
 
 volumes:
-  mysql-data:
+  mysql_data_atelier5:

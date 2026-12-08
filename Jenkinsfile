@@ -159,6 +159,14 @@ pipeline {
             }
         }
 
+        stage('Deploy Compose') {
+            steps {
+                sh '''
+                    docker-compose pull || true
+                    docker-compose up -d
+                '''
+            }
+        }
         stage('Verify') {
             steps {
                 sh '''
