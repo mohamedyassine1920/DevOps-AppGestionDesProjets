@@ -4,6 +4,7 @@ pipeline {
     environment {
         DOCKER_USER = 'medyassinechk'
         IMAGE_NAME = 'medyassinechk/backend-app:latest'
+        SONAR_SERVER = 'SonarQube-Server'
         DB_NAME = 'test_db'
         DB_USER = 'root'
         DB_PASSWORD = 'root'
@@ -21,7 +22,33 @@ pipeline {
         stage('Build Maven') {
             steps {
                 dir('backend') {
-                    sh 'mvn clean package'
+                    sh 'mvn clean test'
+                }
+            }
+        }
+
+        stage('SonarQube') {
+            steps {
+                dir('backend') {
+                    withSonarQubeEnv("${SONAR_SERVER}") {
+                        sh 'mvn org.sonarsource.scanner.maven:sonar-maven-plugin:sonar'
+                    }
+                }
+            }
+        }
+
+        stage('Quality Gate') {
+            steps {
+                timeout(time: 5, unit: 'MINUTES') {
+                    waitForQualityGate abortPipeline: true
+                }
+            }
+        }
+
+        stage('Package Maven') {
+            steps {
+                dir('backend') {
+                    sh 'mvn package -DskipTests'
                 }
             }
         }
@@ -83,33 +110,33 @@ pipeline {
         }
 
         stage('Deploy Backend') {
-    steps {
-        withCredentials([usernamePassword(
-            credentialsId: 'dockerhub-creds',
-            usernameVariable: 'DH_USER',
-            passwordVariable: 'DH_PASS'
-        )]) {
-            sh '''
-                echo "$DH_PASS" | docker login -u "$DH_USER" --password-stdin
+            steps {
+                withCredentials([usernamePassword(
+                    credentialsId: 'dockerhub-creds',
+                    usernameVariable: 'DH_USER',
+                    passwordVariable: 'DH_PASS'
+                )]) {
+                    sh '''
+                        echo "$DH_PASS" | docker login -u "$DH_USER" --password-stdin
 
-                docker pull "$IMAGE_NAME"
+                        docker pull "$IMAGE_NAME"
 
-                docker rm -f backend-app 2>/dev/null || true
+                        docker rm -f backend-app 2>/dev/null || true
 
-                docker run -d \
-                    --name backend-app \
-                    --network "$CD_NETWORK" \
-                    -e SPRING_DATASOURCE_URL="jdbc:mysql://mysql:3306/test_db?createDatabaseIfNotExist=true" \
-                    -e SPRING_DATASOURCE_USERNAME="$DB_USER" \
-                    -e SPRING_DATASOURCE_PASSWORD="$DB_PASSWORD" \
-                    -p 8086:8080 \
-                    "$IMAGE_NAME"
+                        docker run -d \
+                            --name backend-app \
+                            --network "$CD_NETWORK" \
+                            -e SPRING_DATASOURCE_URL="jdbc:mysql://mysql:3306/test_db?createDatabaseIfNotExist=true" \
+                            -e SPRING_DATASOURCE_USERNAME="$DB_USER" \
+                            -e SPRING_DATASOURCE_PASSWORD="$DB_PASSWORD" \
+                            -p 8086:8080 \
+                            "$IMAGE_NAME"
 
-                docker logout
-            '''
+                        docker logout
+                    '''
+                }
+            }
         }
-    }
-}
 
         stage('Verify') {
             steps {
@@ -123,7 +150,6 @@ pipeline {
 
                     for i in $(seq 1 24); do
                         if curl -sf http://localhost:8086/entreprise/all; then
-                    
                             echo ""
                             echo "Backend OK"
                             exit 0
