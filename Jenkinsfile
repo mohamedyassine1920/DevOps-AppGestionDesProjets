@@ -4,7 +4,7 @@ pipeline {
     environment {
         DOCKER_USER = 'medyassinechk'
         IMAGE_NAME = 'medyassinechk/backend-app:latest'
-        SONAR_SERVER = 'SonarQube-Server'
+        SONAR_SERVER = 'SonarQube'
         DB_NAME = 'test_db'
         DB_USER = 'root'
         DB_PASSWORD = 'root'
